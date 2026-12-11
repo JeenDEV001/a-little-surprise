@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0E0E30">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23E43B44' d='M1 0h2v1H1zM5 0h2v1H5zM0 1h8v3H0zM1 4h6v1H1zM2 5h4v1H2zM3 6h2v1H3z'/%3E%3C/svg%3E">
 <title>มีเซอร์ไพรส์เล็กๆ รอคุณอยู่ ♥</title>
 <meta property="og:title" content="มีเซอร์ไพรส์เล็กๆ รอคุณอยู่ ♥">
 <meta property="og:description" content="กดเริ่มแล้วเปิดดูได้เลยนะ">
@@ -770,15 +771,17 @@ class Component extends DCLogic {
     this._fadeT = [setTimeout(fn, 760), setTimeout(() => this.setState({ fading: false }), 2450)];
   }
   sendAnswers() {
-    if (this._sentOnce || !this._mailTo) return;
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyC7HpszieIyMy1srUOe0SwJ2cN0QBYCeRCtvsV4ec8cfTiVmrHVMNNRhx-TnHWL5XH/exec';
+    if (this._sentOnce) return;
+    if (!SCRIPT_URL) { this.setState({ sendState: 'fail' }); return; }
     this._sentOnce = true;
-    const fields = Object.assign({ _subject: 'คำตอบจากเว็บเซอร์ไพรส์ ♥', _template: 'table', _captcha: 'false' }, this._answerFields || {});
+    const fields = Object.assign({}, this._answerFields || {});
     fields['อยากไปเคานต์ดาวน์ที่'] = (this.state.place || '').trim() || '-';
     this.setState({ sendState: 'sending' });
     const done = (ok) => this.setState({ sendState: ok ? 'ok' : 'fail' });
     try {
-      fetch('https://formsubmit.co/ajax/' + this._mailTo, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(fields) })
-        .then((r) => r.json()).then((d) => done(String(d && d.success) === 'true')).catch(() => done(false));
+      fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(fields) })
+        .then(() => done(true)).catch(() => done(false));
     } catch (e) { done(false); }
   }
   startSit() {
