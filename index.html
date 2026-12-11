@@ -533,8 +533,10 @@ button,a,input{touch-action:manipulation}
 <p class="tc-note" style="margin: 0; font-size: 15px; color: #FFB7C5; line-height: 1.5">เจอหัวใจลับแล้ว {{ foundCount }}/5 ดวง ยังมีข้อความลับซ่อนอยู่นะ ลองหาดูสิ</p>
 </sc-if>
 <sc-if value="{{ hasMail }}" hint-placeholder-val="{{ false }}">
-<p class="tc-note" style="margin: 0; font-size: 16px; color: #C0CBDC; line-height: 1.5">กดส่งคำตอบให้เจ้านายด้วยนะ ห้ามเบี้ยว!</p>
+<p aria-live="polite" class="tc-note" style="{{ sendNoteStyle }}">{{ sendNote }}</p>
+<sc-if value="{{ showMailBtn }}" hint-placeholder-val="{{ false }}">
 <a href="{{ mailHref }}" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 22px; border: 4px solid #FFFFFF; background: #E43B44; color: #FFFFFF; font: 700 18px 'Chakra Petch', sans-serif; text-decoration: none; box-shadow: 4px 4px 0 #FEAE34">ส่งคำตอบให้เจ้านาย ✉</a>
+</sc-if>
 </sc-if>
 <sc-if value="{{ noMail }}" hint-placeholder-val="{{ true }}">
 <p class="tc-note" style="margin: 0; font-size: 16px; color: #C0CBDC; line-height: 1.5">แคปหน้าจอนี้ส่งกลับมาเป็นหลักฐานด้วยนะ ห้ามเบี้ยว!</p>
@@ -767,6 +769,18 @@ class Component extends DCLogic {
     this.setState({ fading: true });
     this._fadeT = [setTimeout(fn, 760), setTimeout(() => this.setState({ fading: false }), 2450)];
   }
+  sendAnswers() {
+    if (this._sentOnce || !this._mailTo) return;
+    this._sentOnce = true;
+    const fields = Object.assign({ _subject: 'คำตอบจากเว็บเซอร์ไพรส์ ♥', _template: 'table', _captcha: 'false' }, this._answerFields || {});
+    fields['อยากไปเคานต์ดาวน์ที่'] = (this.state.place || '').trim() || '-';
+    this.setState({ sendState: 'sending' });
+    const done = (ok) => this.setState({ sendState: ok ? 'ok' : 'fail' });
+    try {
+      fetch('https://formsubmit.co/ajax/' + this._mailTo, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(fields) })
+        .then((r) => r.json()).then((d) => done(String(d && d.success) === 'true')).catch(() => done(false));
+    } catch (e) { done(false); }
+  }
   startSit() {
     clearTimeout(this._sitT);
     this.setState({ seated: 1 });
@@ -797,7 +811,8 @@ class Component extends DCLogic {
   }
   goStep(i) {
     clearTimeout(this._t); clearInterval(this._g); this.clearGreet(); this.clearRush(); clearTimeout(this._sitT); (this._fadeT || []).forEach(clearTimeout);
-    const base = { fading: false, gFails: 0, seated: 0, askPlace: false, placeTried: false, title: false, greet: false, gLine: 0, rush: false, rLine: 0, intro: false, verify: false, letter: false, gift: false, opened: false, opening: false, bouquet: false, more: false, opening2: false, adopt: false, quiz: false, q: 0, qDone: false, qMood: 'normal', qWrong: [], qInput: '', qReact: '', game: 'off', gTargets: [], levelUp: false, letter2: false, envelope: false, envOpen: false, puzzle: false, finalQ: false, yes: false, yesCard: false, yesIntro: false, no: 0, hasRose: false, hasPet: false, lvl: 1, quizDone: false, line: 0, chars: 0 };
+    this._sentOnce = false;
+    const base = { sendState: '', fading: false, gFails: 0, seated: 0, askPlace: false, placeTried: false, title: false, greet: false, gLine: 0, rush: false, rLine: 0, intro: false, verify: false, letter: false, gift: false, opened: false, opening: false, bouquet: false, more: false, opening2: false, adopt: false, quiz: false, q: 0, qDone: false, qMood: 'normal', qWrong: [], qInput: '', qReact: '', game: 'off', gTargets: [], levelUp: false, letter2: false, envelope: false, envOpen: false, puzzle: false, finalQ: false, yes: false, yesCard: false, yesIntro: false, no: 0, hasRose: false, hasPet: false, lvl: 1, quizDone: false, line: 0, chars: 0 };
     const preset = this.testSteps()[i][1];
     const next = Object.assign({}, base, preset);
     if (next.hasPet && !this.state.hasPet) {
@@ -1359,6 +1374,17 @@ class Component extends DCLogic {
       asking: this.state.finalQ && !yes,
       hasMail: !!MAIL_TO,
       noMail: !MAIL_TO,
+      _stash: (() => {
+        const f = {};
+        QZ.forEach((x, i) => { f[(i + 1) + '. ' + x.text] = picks[i] || '-'; });
+        f['หัวใจลับที่เจอ'] = found.length + '/5';
+        f['ท้ายปีนี้เราไปเคานต์ดาวน์ด้วยกันนะคับ'] = 'YES' + (n ? ' (กด NO ไปก่อน ' + n + ' ครั้ง)' : '');
+        this._answerFields = f; this._mailTo = MAIL_TO;
+        return '';
+      })(),
+      sendNote: ({ sending: 'กำลังส่งคำตอบให้เจ้านาย...', ok: '✓ ส่งคำตอบถึงเจ้านายเรียบร้อยแล้ว', fail: 'ส่งอัตโนมัติไม่สำเร็จ กดปุ่มนี้ส่งแทนได้นะ' })[this.state.sendState] || 'กดส่งคำตอบให้เจ้านายด้วยนะ ห้ามเบี้ยว!',
+      sendNoteStyle: 'margin: 0; font-size: 16px; line-height: 1.5; color: ' + (this.state.sendState === 'ok' ? '#7CE38B' : this.state.sendState === 'fail' ? '#FFB7C5' : '#C0CBDC'),
+      showMailBtn: this.state.sendState !== 'ok' && this.state.sendState !== 'sending',
       mailHref: 'mailto:' + MAIL_TO + '?subject=' + encodeURIComponent('คำตอบจากเว็บคริสต์มาส') + '&body=' + encodeURIComponent(QZ.map((x, i) => (i + 1) + '. ' + x.text + '\n   ตอบ: ' + (picks[i] || '-')).join('\n\n') + '\n\nหัวใจลับที่เจอ: ' + found.length + '/5' + '\n\nท้ายปีนี้เราไปเคานต์ดาวน์ด้วยกันนะคับ ตอบ: YES' + (n ? ' (กด NO ไปก่อน ' + n + ' ครั้ง)' : '') + '\n\nอยากไปเคานต์ดาวน์ที่: ' + (this.state.place || '-')),
       accepted: yes,
       bulbs, stars, flakes, petals,
@@ -1392,6 +1418,7 @@ class Component extends DCLogic {
         if (e && e.preventDefault) e.preventDefault();
         if (!(this.state.place || '').trim()) { this.setState({ placeTried: true }); return; }
         this.setState({ askPlace: false, yesCard: true, placeTried: false });
+        this.sendAnswers();
       },
       toggleCard: () => {
         clearTimeout(this._yesT);
